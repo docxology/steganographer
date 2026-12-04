@@ -10,7 +10,9 @@ Dashboard signed visual overlays/QR, MetaMask and Ethereum modes are unavailable
 
 ## Manuscript
 
-The [verification manuscript](manuscript/README.md) documents and reproduces the local cryptographic controls. [Release history](releases/CHANGELOG.md)
+The [verification manuscript](manuscript/README.md) documents and reproduces the local cryptographic controls.
+
+The [release index](releases/README.md) links published downloads and their evidence. The [project archive](archive/README.md) collects dated planning and review notes.
 
 ## Table of Contents
 
@@ -62,8 +64,8 @@ The [verification manuscript](manuscript/README.md) documents and reproduces the
 
 - **Run**: `./run.sh` (interactive menu, reads `steganographer.toml`)
 - **Dashboard**: `./run.sh` → option `1` (launches web GUI at `http://localhost:8080`)
-- **Build**: `cargo build --workspace`
-- **Test**: `cargo test --workspace` (count: canonical Tests line in root `AGENTS.md`; verify with the command itself)
+- **Build** with `cargo build --workspace --locked`.
+- **Test** with `cargo test --workspace --locked`. The [repository guide](../AGENTS.md) lists the other test scopes.
 - **CLI**: `cargo run -p steganographer-cli --no-default-features --locked -- --help`
 - **Config**: [`steganographer.toml`](../steganographer.toml) (master config)
 - **Example**: [`config/example.toml`](../config/example.toml)
