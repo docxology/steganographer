@@ -36,7 +36,9 @@ Comprehensive documentation suite for the steganographer project, covering stega
 - The `steganography-theory.md` references foundational papers — verify citations when expanding
 - The steganography-platform plan is modular: update the owning specification and
   its work-package/acceptance entries rather than duplicating detailed scope in
-  `roadmap.md` or the retained `archive/project-notes.md`. Keep the verification paper in `manuscript/`
+  [roadmap](roadmap.md) or the retained [project notes](archive/project-notes.md).
+- Keep the verification paper and its rebuild procedure in [manuscript](manuscript/README.md).
+- Use the [archive guide](archive/AGENTS.md) for dated records and the [release guide](releases/AGENTS.md) for published versions.
 
 ## Maintenance
 
