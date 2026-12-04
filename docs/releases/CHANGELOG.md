@@ -143,7 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   RS analysis reports scoped synthetic evidence, not calibrated natural-image rates.
 - Secret scanning inherits provider rules across source, documentation,
   workflows and tests. Managed signing and verification enforce built-in
-  revocations independently of the local registry. See [Security](docs/security.md).
+  revocations independently of the local registry. See [Security](../security.md).
 
 ### Media and interfaces
 
