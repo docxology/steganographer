@@ -233,6 +233,47 @@ For integer amplitude `a`, let `s = floor((a + 1) / 2)`. Each payload bit is XOR
 
 Projection stays within amplitude of the original scalar, including unsigned-byte and signed-PCM extrema. Because the decision uses residue class rather than host magnitude, ordinary nonuniform/gradient texture does not overwhelm clean recovery. This is a clean-carrier recovery property, not a codec/noise or natural-image stealth guarantee.
 
+### Public issuer fingerprint strip
+
+The [issuer_mark example](../steganographer-core/examples/issuer_mark.rs) produces
+a 384 × 48 grayscale texture for a persistent source overlay. It carries the
+first 64 bits of the SHA-256 digest of a public key's DER SubjectPublicKeyInfo,
+in big-endian order. Derive the expected fingerprint from a trusted public key.
+For a rotating signed QR, also check the exact fingerprint in its verified,
+unexpired metadata. A matching strip identifies the displayed issuer label.
+Anyone with the public key can reproduce the strip, and its scope ends at the
+edges of the mark.
+
+Build the example and render a new binary PGM from a public PEM key.
+
+```sh
+cargo build -p steganographer-core --no-default-features --locked --example issuer_mark
+openssl pkey -pubin -in issuer.pem -outform DER -out issuer.der
+target/debug/examples/issuer_mark render issuer.der mark.pgm
+```
+
+Place the strip at 1:1 on a 1080p canvas. To check it, crop the full strip
+rectangle from a received frame at its delivered resolution, preserving its
+orientation. Export the crop as an 8-bit grayscale, binary P5 PGM.
+
+```sh
+target/debug/examples/issuer_mark check issuer.der crop.pgm
+```
+
+A match prints `issuer_mark=` and 16 lowercase hex digits and exits zero.
+Verification requires all 64 bits to match. The checker samples a small
+median within each cell and uses the crop's luma quartiles to weight the
+correlation with the public chip pattern. A 720p rendition of this layout
+gives a 256 × 32 crop. Test the actual codec and call settings when deploying.
+
+The v1 format uses `SpreadSpectrumVideo`'s scalar QIM embedding with a seed
+equal to SHA-256 of the ASCII string `steganographer/issuer-mark/v1`, frame
+index zero, amplitude 31, spread 8 and initial luma 25. Its two cell values
+are 23 and 39. For zero-based bit index `b` (most significant first), chip
+`j` is at row `j` and column `(b + 17*j) % 64`. Each cell occupies 6 × 6
+canvas pixels. Staggering chips distributes each bit's evidence across codec
+blocks.
+
 ### Parameters and Capacity
 
 The default amplitude is 3 and spread factor is 64. Checked `try_new` constructors validate amplitude, minimum spread and arithmetic bounds; convenience `new` constructors panic on invalid parameters. Video amplitude is 1–255, PCM amplitude 1–32767, and spread must be at least 8. CLI policy may be narrower than the library.

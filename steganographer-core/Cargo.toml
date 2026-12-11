@@ -59,6 +59,8 @@ ndarray = { version = "0.17.2", optional = true }
 openh264 = { workspace = true, optional = true }
 
 [dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["pnm"] }
+spki = "0.7"
 rand = { workspace = true }
 criterion = "0.5"
 tokio = { workspace = true }
@@ -71,3 +73,7 @@ harness = false
 [[example]]
 name = "train_learned"
 required-features = ["learned"]
+
+[[example]]
+name = "issuer_mark"
+test = true
