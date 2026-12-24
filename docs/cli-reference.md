@@ -57,6 +57,11 @@ survival through arbitrary noise or codecs. DCT uses RGB dimensions and direct
 signed payloads; encryption, ECC and spreading are unsupported there. An
 unrecoverable embedding fails instead of reporting corrupt output as success.
 
+Offline media inputs are bounded before decoding: images are limited to
+4096 px per dimension and 64 MiB of decoded RGB, and WAV/raw carriers are
+limited to 64 MiB of decoded data. Oversized carriers fail with a clear error
+before the full payload is allocated or read.
+
 Legacy spreading is not generic-packet spreading: it uses the core shard
 format across suffixed outputs `<output>_001`, `<output>_002`, etc. Pass the
 unsuffixed output base and the same `--spread` to verify. Audio, SS and DCT
@@ -221,13 +226,18 @@ signs once at index 0, and honors `max_buffers`. See
 ## `dashboard`
 
 `--port/-p` defaults to 8080; `--host` to `127.0.0.1`; `--backend` supports
-`ed25519` only. `--auth-token` enables bearer authentication. `--transport`
-accepts `auto`, `websocket`, `webrtc`; repeatable `--ice-server` supplies STUN/TURN
-URLs when the build has `webrtc`. Pinned WebRTC fails visibly if unavailable;
-only auto may fall back. Avoid exposing a tokenless instance to a network.
+`ed25519` only. `--auth-token`, `--auth-token-file` and `--auth-token-stdin`
+supply the bearer token; prefer the file or stdin form because argv is visible
+in process listings and shell history (using `--auth-token` logs a warning).
+A non-loopback `--host` is refused unless a token is configured; the explicit
+`--allow-unauthenticated-network` opt-in is required to run a tokenless
+network bind. `--transport` accepts `auto`, `websocket`, `webrtc`; repeatable
+`--ice-server` supplies STUN/TURN URLs when the build has `webrtc`. Pinned
+WebRTC fails visibly if unavailable; only auto may fall back.
 
 ```bash
-steganographer dashboard --backend ed25519 --transport websocket
+steganographer dashboard --backend ed25519 --transport websocket \
+  --auth-token-file keys/dashboard.token
 ```
 
 Startup/demo captures and Record exports are sampled signed artifacts, not

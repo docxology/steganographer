@@ -588,3 +588,82 @@ fn scan_depth_cutoff_does_not_open_excluded_directories() {
     assert_eq!(report["result"]["summary"]["files_scanned"], 1);
     assert_eq!(report["result"]["summary"]["errors"], 0);
 }
+
+#[test]
+fn dashboard_non_loopback_bind_requires_token_or_explicit_opt_in() {
+    let dir = setup();
+    let root = dir.path();
+
+    let refused = run(root, &["dashboard", "--host", "0.0.0.0", "--port", "0"]);
+    assert_eq!(refused.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(stderr.contains("Refusing to bind"), "{stderr}");
+    assert!(stderr.contains("--auth-token-file"), "{stderr}");
+    assert!(
+        stderr.contains("--allow-unauthenticated-network"),
+        "{stderr}"
+    );
+
+    // An explicit opt-in passes the bind policy and reaches the later backend
+    // validation, so no server is left running.
+    let opt_in = run(
+        root,
+        &[
+            "dashboard",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "0",
+            "--backend",
+            "bogus",
+            "--allow-unauthenticated-network",
+        ],
+    );
+    assert_eq!(opt_in.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&opt_in.stderr);
+    assert!(!stderr.contains("Refusing to bind"), "{stderr}");
+    assert!(stderr.contains("Ed25519"), "{stderr}");
+}
+
+#[test]
+fn dashboard_auth_token_file_passes_bind_policy_and_empty_file_is_rejected() {
+    let dir = setup();
+    let root = dir.path();
+
+    std::fs::write(root.join("token"), "sekret\n").unwrap();
+    let with_token = run(
+        root,
+        &[
+            "dashboard",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "0",
+            "--backend",
+            "bogus",
+            "--auth-token-file",
+            "token",
+        ],
+    );
+    assert_eq!(with_token.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&with_token.stderr);
+    assert!(!stderr.contains("Refusing to bind"), "{stderr}");
+    assert!(!stderr.contains("auth token is empty"), "{stderr}");
+
+    std::fs::write(root.join("empty"), "\n").unwrap();
+    let empty = run(
+        root,
+        &[
+            "dashboard",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "0",
+            "--auth-token-file",
+            "empty",
+        ],
+    );
+    assert_eq!(empty.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&empty.stderr);
+    assert!(stderr.contains("auth token is empty"), "{stderr}");
+}

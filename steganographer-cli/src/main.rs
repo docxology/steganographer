@@ -16,6 +16,7 @@ mod cmd_scan;
 mod cmd_verify;
 #[cfg(feature = "gst")]
 mod cmd_video;
+mod dashboard_cli;
 mod envelope;
 mod key_policy;
 mod media_io;
@@ -753,6 +754,9 @@ fn main() {
                 backend,
                 host,
                 auth_token,
+                auth_token_file,
+                auth_token_stdin,
+                allow_unauthenticated_network,
                 transport,
                 ice_server,
             } => {
@@ -770,12 +774,18 @@ fn main() {
                     );
                 }
 
-                if host == "0.0.0.0" && auth_token.is_none() {
-                    log::warn!(
-                        "Dashboard binding to 0.0.0.0 without --auth-token: \
-                    mutating endpoints (POST /api/config, POST /api/metrics/reset) \
-                    will be accessible without authentication. Consider using --auth-token."
-                    );
+                let auth_token = dashboard_cli::resolve_auth_token(
+                    auth_token,
+                    auth_token_file,
+                    auth_token_stdin,
+                )
+                .unwrap_or_else(|error| usage_error(error.to_string()));
+                if let Err(error) = dashboard_cli::validate_bind_security(
+                    &host,
+                    auth_token.is_some(),
+                    allow_unauthenticated_network,
+                ) {
+                    usage_error(error);
                 }
 
                 if backend != "ed25519" {

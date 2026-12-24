@@ -63,15 +63,26 @@ fn authority_host(authority: &str) -> String {
     host.to_ascii_lowercase()
 }
 
-/// Decide whether a WebSocket upgrade's Origin is acceptable.
+/// Decide whether a browser `Origin` is acceptable for the request host.
 ///
 /// CORS does not apply to WebSocket upgrades, so cross-site WebSocket
-/// hijacking (CSWSH) must be blocked here. Allowed:
-/// - no Origin header (non-browser client), or
-/// - Origin host is a loopback address (127.0.0.1, ::1, localhost), or
-/// - Origin host equals the request's Host header (same-host deployment,
-///   port-insensitive to tolerate reverse proxies).
-pub(crate) fn origin_allowed(origin: Option<&HeaderValue>, host: Option<&HeaderValue>) -> bool {
+/// hijacking (CSWSH) must be blocked here. The `Host` header is attacker
+/// controllable (DNS rebinding sends the attacker's domain in both `Host` and
+/// `Origin`), so matching `Host` is never accepted as proof of same-origin
+/// trust while the dashboard is tokenless.
+///
+/// Allowed:
+/// - no `Origin` header (non-browser client; documented local-only policy), or
+/// - a loopback `Origin` host (127.0.0.1, ::1, localhost) sent to a loopback
+///   `Host`, or
+/// - when a bearer token is configured, an `Origin` whose host matches `Host`
+///   (token-authenticated same-host deployment, port-insensitive to tolerate
+///   reverse proxies).
+pub(crate) fn origin_allowed(
+    origin: Option<&HeaderValue>,
+    host: Option<&HeaderValue>,
+    auth_configured: bool,
+) -> bool {
     let Some(origin) = origin else {
         return true;
     };
@@ -83,13 +94,25 @@ pub(crate) fn origin_allowed(origin: Option<&HeaderValue>, host: Option<&HeaderV
         _ => return false,
     };
     let origin_host = authority_host(authority);
-    if matches!(origin_host.as_str(), "127.0.0.1" | "::1" | "localhost") {
+    let host_host = host.and_then(|h| h.to_str().ok()).map(authority_host);
+    if is_loopback_host(&origin_host) && host_host.as_deref().is_some_and(is_loopback_host) {
         return true;
     }
-    let Some(host) = host.and_then(|h| h.to_str().ok()) else {
+    if !auth_configured {
+        return false;
+    }
+    let Some(host_host) = host_host else {
         return false;
     };
-    authority_host(host) == origin_host
+    host_host == origin_host
+}
+
+/// Whether an authority host (no port, no IPv6 brackets) is a loopback name.
+pub(crate) fn is_loopback_host(host: &str) -> bool {
+    matches!(
+        host.to_ascii_lowercase().as_str(),
+        "127.0.0.1" | "::1" | "localhost"
+    )
 }
 
 /// Read the `token` query parameter (minimal percent-decoding) from a raw
@@ -137,7 +160,11 @@ fn ws_gate(
     raw_query: Option<&str>,
     state: &DashboardState,
 ) -> Result<(), Response> {
-    if !origin_allowed(headers.get(ORIGIN), headers.get(HOST)) {
+    if !origin_allowed(
+        headers.get(ORIGIN),
+        headers.get(HOST),
+        state.auth_token.is_some(),
+    ) {
         return Err((
             axum::http::StatusCode::FORBIDDEN,
             serde_json::json!({
@@ -1291,5 +1318,24 @@ mod tests {
         assert!(ws_gate(&headers, None, &state).is_err());
         assert!(ws_gate(&headers, Some("token=secret%20token"), &state).is_ok());
         assert_eq!(query_token(Some("token=%FF")), None);
+    }
+
+    #[test]
+    fn origin_gate_rejects_matching_non_loopback_host_and_origin() {
+        let mut headers = HeaderMap::new();
+        headers.insert(HOST, HeaderValue::from_static("evil.example"));
+        headers.insert(ORIGIN, HeaderValue::from_static("http://evil.example"));
+        assert!(ws_gate(&headers, None, &state()).is_err());
+
+        // A configured token is the authentication boundary; same-host is
+        // acceptable once the caller presents it.
+        let mut token_state = state();
+        token_state.auth_token = Some("secret".into());
+        assert!(ws_gate(&headers, Some("token=secret"), &token_state).is_ok());
+
+        // Loopback Host + loopback Origin remains accepted without a token.
+        headers.insert(HOST, HeaderValue::from_static("127.0.0.1:8080"));
+        headers.insert(ORIGIN, HeaderValue::from_static("http://localhost:8080"));
+        assert!(ws_gate(&headers, None, &state()).is_ok());
     }
 }

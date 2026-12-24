@@ -1011,19 +1011,22 @@ manifest in stored ZIP, not a continuous lossy video recording.
 > - **POST routes** (`/api/config`, `/api/metrics/reset`, `/ots/stamp`,
 >   `/ots/verify`, `/api/webrtc/offer`) require an `Authorization: Bearer
 >   <token>` header when `auth_token` is set in `DashboardState`
->   (constant-time comparison). Tokenless local mode still rejects foreign
->   browser mutation Origins.
+>   (constant-time comparison). Tokenless local mode still requires a loopback
+>   `Origin`/`Host` pair for browser mutations.
 > - **WebSocket upgrades** pass a dedicated gate (CORS does not apply to WS):
->   cross-origin `Origin` headers are rejected with HTTP 403 unless the origin
->   host is loopback (`127.0.0.1`, `::1`, `localhost`) or matches the request's
->   `Host` header. When `auth_token` is set, the upgrade also needs
->   `?token=<token>` in the query string **or** a
->   `Sec-WebSocket-Protocol: bearer-<token>` subprotocol; otherwise HTTP 401.
+>   cross-origin `Origin` headers are rejected with HTTP 403. Tokenless mode
+>   accepts only a loopback `Origin` host (`127.0.0.1`, `::1`, `localhost`)
+>   sent to a loopback `Host`; matching non-loopback `Host`/`Origin` values
+>   (DNS rebinding) are rejected. When `auth_token` is set, the same-host
+>   origin check applies and the upgrade also needs `?token=<token>` in the
+>   query string **or** a `Sec-WebSocket-Protocol: bearer-<token>` subprotocol;
+>   otherwise HTTP 401.
 > - **Size caps**: decoded WS messages are capped at 4 MiB and WS frames at
 >   1 MiB; images are additionally capped at 4096×4096 pixels and audio
 >   chunks at 10 s duration / 384 kHz sample rate.
-> - The dashboard defaults to binding `127.0.0.1`; use `--host 0.0.0.0` for
->   network access (requires `--auth-token` for safety).
+> - The dashboard defaults to binding `127.0.0.1`. A non-loopback `--host`
+>   requires an auth token (or the explicit `--allow-unauthenticated-network`
+>   opt-in); prefer `--auth-token-file` or `--auth-token-stdin`.
 
 | Method | Path | Handler | Description |
 | ------ | ---- | ------- | ----------- |
