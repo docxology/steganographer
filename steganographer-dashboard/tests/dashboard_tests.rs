@@ -490,10 +490,19 @@ const TEST_TOKEN: &str = "sekret";
 
 /// Build a WebSocket-upgrade-shaped request with extra headers.
 fn ws_request(path: &str, headers: &[(&str, &str)]) -> axum::http::Request<axum::body::Body> {
+    ws_request_for_host(path, "127.0.0.1:8080", headers)
+}
+
+/// Build a WebSocket-upgrade-shaped request for an explicit `Host` value.
+fn ws_request_for_host(
+    path: &str,
+    host: &str,
+    headers: &[(&str, &str)],
+) -> axum::http::Request<axum::body::Body> {
     let mut builder = axum::http::Request::builder()
         .method("GET")
         .uri(path)
-        .header("host", "127.0.0.1:8080")
+        .header("host", host)
         .header("connection", "Upgrade")
         .header("upgrade", "websocket")
         .header("sec-websocket-version", "13")
@@ -883,6 +892,91 @@ async fn test_ws_cross_origin_rejected_on_all_four_endpoints() {
             .unwrap();
         assert_eq!(resp.status(), 403, "{path} must reject cross-origin");
     }
+}
+
+#[tokio::test]
+async fn test_ws_dns_rebinding_host_and_origin_rejected_on_all_endpoints() {
+    use tower::ServiceExt;
+    // DNS rebinding sends the attacker's domain in both Host and Origin.
+    for path in [
+        "/ws/encode",
+        "/ws/decode",
+        "/ws/audio/encode",
+        "/ws/audio/decode",
+    ] {
+        let (app, _state) = test_app();
+        let resp = app
+            .oneshot(ws_request_for_host(
+                path,
+                "evil.example",
+                &[("origin", "http://evil.example")],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            403,
+            "{path} must reject a matching non-loopback Host/Origin"
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_ws_non_loopback_host_with_loopback_origin_rejected() {
+    use tower::ServiceExt;
+    let (app, _state) = test_app();
+    let resp = app
+        .oneshot(ws_request_for_host(
+            "/ws/decode",
+            "evil.example",
+            &[("origin", "http://127.0.0.1:8080")],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        resp.status(),
+        403,
+        "tokenless origin gate must require a loopback Host"
+    );
+}
+
+#[tokio::test]
+async fn test_ws_token_authenticated_same_host_origin_accepted() {
+    use tower::ServiceExt;
+    let (app, _state) = test_app_with_token(Some(TEST_TOKEN.into()));
+    let resp = app
+        .oneshot(ws_request_for_host(
+            "/ws/decode?token=sekret",
+            "dashboard.example:8080",
+            &[("origin", "http://dashboard.example:8080")],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        resp.status(),
+        426,
+        "token-authenticated same-host origin must pass the gate"
+    );
+}
+
+#[tokio::test]
+async fn test_mutation_rejects_dns_rebinding_host_and_origin() {
+    use tower::ServiceExt;
+    let (app, _) = test_app();
+    let req = axum::http::Request::builder()
+        .method("POST")
+        .uri("/api/config")
+        .header("content-type", "application/json")
+        .header("host", "evil.example")
+        .header("origin", "http://evil.example")
+        .body(axum::body::Body::from(config_body(1)))
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(
+        resp.status(),
+        403,
+        "tokenless mutation must reject a matching non-loopback Host/Origin"
+    );
 }
 
 #[tokio::test]

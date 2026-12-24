@@ -167,13 +167,34 @@ pub(crate) enum Commands {
         /// Dashboard signing backend: "ed25519" only
         #[arg(long, default_value = "ed25519")]
         backend: String,
-        /// Bind address: "127.0.0.1" (default, local-only) or "0.0.0.0" (all interfaces)
+        /// Bind address: "127.0.0.1" (default, local-only) or "0.0.0.0" (all interfaces).
+        /// A non-loopback bind requires an auth token (or `--allow-unauthenticated-network`).
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
-        /// Auth token for mutating API endpoints (POST /api/config, POST /api/metrics/reset).
-        /// If set, clients must send `Authorization: Bearer <token>`. If omitted, auth is disabled.
+        /// Auth token for WebSocket and mutating API endpoints.
+        /// If set, clients must send `Authorization: Bearer <token>` (HTTP) or
+        /// `?token=<token>` / `Sec-WebSocket-Protocol: bearer-<token>` (WebSocket).
+        /// Guards `/ws/*`, POST /api/config, POST /api/metrics/reset,
+        /// POST /ots/stamp, POST /ots/verify, POST /api/webrtc/offer and
+        /// GET /api/webrtc/config.
+        /// Prefer --auth-token-file or --auth-token-stdin: argv is visible in
+        /// process listings and shell history. If omitted, auth is disabled and
+        /// only loopback binds are allowed.
         #[arg(long)]
         auth_token: Option<String>,
+        /// Read the dashboard auth token from a file (trailing newline trimmed).
+        /// Safer than --auth-token.
+        #[arg(long, conflicts_with_all = ["auth_token", "auth_token_stdin"])]
+        auth_token_file: Option<String>,
+        /// Read the dashboard auth token from stdin (trailing newline trimmed).
+        /// Safer than --auth-token.
+        #[arg(long, conflicts_with_all = ["auth_token", "auth_token_file"])]
+        auth_token_stdin: bool,
+        /// Explicitly allow a non-loopback `--host` without an auth token.
+        /// This exposes the signing WebSockets and mutation endpoints to the
+        /// network and is not a secure deployment.
+        #[arg(long)]
+        allow_unauthenticated_network: bool,
         /// Transport policy for the dashboard client: "auto" (try WebRTC,
         /// fall back to WebSocket on failure), "websocket", or "webrtc".
         /// The server advertises this default; the browser can still override

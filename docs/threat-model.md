@@ -47,7 +47,7 @@ Key theft, malicious capture inputs, a compromised signing host and a dishonest 
 | Output overwrite / alias damage | Offline output helpers use private temporary files, no-clobber publication and atomic replacement where force is supported | Trusted parent directories remain required; multi-file output is not one transaction; not a blanket native-writer sandbox |
 | Parser/resource attacks | Bounded packet, nesting, KDF, proof, ZIP/inflate/XML and PDF processing; incomplete coverage is explicit | Bounds can cause inconclusive results, not absence evidence; native codecs/OS remain separate surfaces |
 | Forged timestamp / pending receipt sold as confirmed | Verify exact expected digest, proof operations, Merkle/root/header/hash/PoW and trusted provider's height lookup | Pending is not verified; configured provider's canonical-chain view is trusted, not independently full-node validated |
-| Foreign-origin dashboard mutation / WebSocket hijacking | Configured bearer-token checks and browser Origin gates | Tokenless mode is local-only policy, not general access control; missing-Origin non-browser clients and host compromise require network/OS controls |
+| Foreign-origin dashboard mutation / WebSocket hijacking | Configured bearer-token checks and loopback-only Origin/Host validation; non-loopback binds require a token unless explicitly opted in | Tokenless mode is local-only policy, not general access control; missing-Origin non-browser clients and host compromise require network/OS controls |
 
 ## Binding boundaries that change the conclusion
 

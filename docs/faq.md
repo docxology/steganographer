@@ -243,7 +243,7 @@ Chunks are ≤16 KiB; full serialized JSON/base64 must fit 4 MiB. Oversize
 errors report actual/maximum bytes and suggest smaller resolution or WebSocket;
 that transport has its own limits. Signed replies contain lossless PNG.
 
-Default bind is loopback. Tokenless browser mutations reject foreign Origin, and WebSocket upgrades enforce Origin/token gates. Origin/CORS are not a replacement for authentication or TLS on an exposed deployment.
+Default bind is loopback. Tokenless browser mutations and WebSocket upgrades accept only a loopback Origin/Host pair, and non-loopback binds require an auth token. Pass the token with `--auth-token-file` or `--auth-token-stdin` where possible. Origin/CORS are not a replacement for authentication or TLS on an exposed deployment.
 
 ### Are there keyboard shortcuts?
 

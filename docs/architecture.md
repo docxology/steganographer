@@ -103,9 +103,12 @@ Dashboard shutdown/reconnect clears pending requests, timers, sockets, RTC peers
 
 ## Dashboard Authentication and Transport Policy
 
-- Default bind is loopback. A network bind without an auth token is not a secure deployment; use a trusted reverse proxy/TLS where needed.
+- Default bind is loopback. A non-loopback bind requires an auth token; a tokenless
+  network bind is refused unless `--allow-unauthenticated-network` is passed
+  explicitly. Use a trusted reverse proxy/TLS for remote deployments.
 - Configured bearer auth guards mutations and `/api/webrtc/config` (which may disclose ICE configuration). Public read routes are not blanket-authenticated.
-- Tokenless browser mutations reject a foreign Origin. WebSocket upgrades enforce their Origin gate and, when configured, a token via the supported query/subprotocol mechanism. CORS is not an authentication boundary; absent-Origin nonbrowser requests are not proof of local identity.
+- Tokenless browser mutations and WebSocket upgrades accept only a loopback `Origin` sent to a loopback `Host`; a matching non-loopback `Host`/`Origin` pair (DNS rebinding) is rejected. WebSocket upgrades also enforce a token via the supported query/subprotocol mechanism when configured. CORS is not an authentication boundary; absent-Origin nonbrowser requests are not proof of local identity.
+- The dashboard token can be supplied via `--auth-token-file` or `--auth-token-stdin`; `--auth-token` logs a warning because argv is visible in process listings and shell history.
 - HTTP config uses the existing **snake_case** schema. UI hydration precedes serialized full-object updates. Unsupported signer/hash/kernel/encryption/ECC settings reject.
 - Video transport preference is URL query, then saved choice, then server default. Only `auto` may fall back from WebRTC to WebSocket; pinned WebRTC fails visibly. A transient fallback is not saved as the user's preference. Audio uses WebSocket.
 - WS accepts raw binary images. RTC encodes JSON/base64 (`jpeg_b64`, historical

@@ -8,6 +8,11 @@ use std::path::Path;
 
 use steganographer_core::CarrierDescriptor;
 
+/// Maximum accepted image width or height for offline media carriers.
+pub const MAX_IMAGE_DIMENSION: u32 = 4096;
+/// Maximum decoded carrier budget (RGB bytes or PCM bytes) for offline inputs.
+pub const MAX_DECODED_BYTES: usize = 64 * 1024 * 1024;
+
 /// Decoded media kind and the properties required to write it safely.
 #[derive(Debug, Clone, Copy)]
 pub enum MediaKind {
@@ -107,12 +112,37 @@ pub fn read_input_with_dimensions(
     let encoded_len = std::fs::metadata(path)?.len() as usize;
     let media: anyhow::Result<MediaInput> = match format {
         "image" | "png" | "jpg" | "jpeg" => {
-            let img = image::ImageReader::open(path)?
-                .with_guessed_format()?
-                .decode()
+            let mut reader = image::ImageReader::open(path)?
+                .with_guessed_format()
                 .map_err(|e| anyhow::anyhow!("Failed to open image: {}", e))?;
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+            limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+            limits.max_alloc = Some(MAX_DECODED_BYTES as u64);
+            reader.limits(limits);
+            let img = reader.decode().map_err(|e| {
+                anyhow::anyhow!(
+                    "Failed to open image within the {} px / {} MiB decoded limits: {}",
+                    MAX_IMAGE_DIMENSION,
+                    MAX_DECODED_BYTES / (1024 * 1024),
+                    e
+                )
+            })?;
+            let (width, height) = (img.width(), img.height());
+            let rgb_bytes = (width as usize)
+                .checked_mul(height as usize)
+                .and_then(|pixels| pixels.checked_mul(3))
+                .ok_or_else(|| anyhow::anyhow!("Image dimensions {}x{} overflow", width, height))?;
+            if rgb_bytes > MAX_DECODED_BYTES {
+                anyhow::bail!(
+                    "Image dimensions {}x{} require {} bytes, exceeding the {} MiB decoded budget",
+                    width,
+                    height,
+                    rgb_bytes,
+                    MAX_DECODED_BYTES / (1024 * 1024)
+                );
+            }
             let rgb = img.to_rgb8();
-            let (width, height) = (rgb.width(), rgb.height());
             Ok(MediaInput {
                 data: rgb.into_raw(),
                 width,
@@ -138,6 +168,13 @@ pub fn read_input_with_dimensions(
                     spec.sample_rate
                 );
             }
+            if u64::from(reader.len()).saturating_mul(2) > MAX_DECODED_BYTES as u64 {
+                anyhow::bail!(
+                    "WAV carrier has {} samples, exceeding the {} MiB decoded budget",
+                    reader.len(),
+                    MAX_DECODED_BYTES / (1024 * 1024)
+                );
+            }
             let samples: Vec<i16> = reader.into_samples::<i16>().collect::<Result<_, _>>()?;
             let data = samples
                 .iter()
@@ -153,6 +190,13 @@ pub fn read_input_with_dimensions(
             })
         }
         "raw_s16le" => {
+            if encoded_len > MAX_DECODED_BYTES {
+                anyhow::bail!(
+                    "Raw S16LE carrier is {} bytes, exceeding the {} MiB decoded budget",
+                    encoded_len,
+                    MAX_DECODED_BYTES / (1024 * 1024)
+                );
+            }
             let data = std::fs::read(path)?;
             if !data.len().is_multiple_of(2) {
                 anyhow::bail!(
@@ -169,6 +213,13 @@ pub fn read_input_with_dimensions(
             })
         }
         "raw_rgb" => {
+            if encoded_len > MAX_DECODED_BYTES {
+                anyhow::bail!(
+                    "Raw RGB carrier is {} bytes, exceeding the {} MiB decoded budget",
+                    encoded_len,
+                    MAX_DECODED_BYTES / (1024 * 1024)
+                );
+            }
             let data = std::fs::read(path)?;
             if !data.len().is_multiple_of(3) {
                 anyhow::bail!(
@@ -492,5 +543,126 @@ mod tests {
         };
         assert!(write_output(output.to_str().unwrap(), &media, "lsb_video").is_err());
         assert!(!output.exists());
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xFFFF_FFFFu32;
+        for &byte in bytes {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn push_png_chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        png.extend_from_slice(kind);
+        png.extend_from_slice(data);
+        let mut crc_input = Vec::with_capacity(4 + data.len());
+        crc_input.extend_from_slice(kind);
+        crc_input.extend_from_slice(data);
+        png.extend_from_slice(&crc32(&crc_input).to_be_bytes());
+    }
+
+    /// Minimal valid RGB PNG whose header declares the requested dimensions.
+    /// Row data is zero-compressed row by row so a large declared canvas stays
+    /// tiny on disk and never allocates a full decoded buffer.
+    fn png_with_dimensions(width: u32, height: u32) -> Vec<u8> {
+        use flate2::write::ZlibEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut ihdr = Vec::with_capacity(13);
+        ihdr.extend_from_slice(&width.to_be_bytes());
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        push_png_chunk(&mut png, b"IHDR", &ihdr);
+
+        let row = vec![0u8; 1 + width as usize * 3];
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+        for _ in 0..height {
+            encoder.write_all(&row).unwrap();
+        }
+        let idat = encoder.finish().unwrap();
+        push_png_chunk(&mut png, b"IDAT", &idat);
+        push_png_chunk(&mut png, b"IEND", &[]);
+        png
+    }
+
+    #[test]
+    fn image_within_limits_is_read() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("small.png");
+        std::fs::write(&path, png_with_dimensions(8, 8)).unwrap();
+        let media = read_input(path.to_str().unwrap(), "image", "lsb_video").unwrap();
+        assert_eq!((media.width, media.height), (8, 8));
+        assert_eq!(media.data.len(), 8 * 8 * 3);
+    }
+
+    #[test]
+    fn highly_compressed_oversized_png_is_rejected() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("bomb.png");
+        let png = png_with_dimensions(6000, 6000);
+        assert!(png.len() < 1024 * 1024, "bomb fixture must stay small");
+        std::fs::write(&path, &png).unwrap();
+
+        let error = read_input(path.to_str().unwrap(), "image", "lsb_video").unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains(&MAX_IMAGE_DIMENSION.to_string()) || message.contains("dimensions"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn oversized_raw_carrier_is_rejected_without_reading() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("huge.rgb");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_DECODED_BYTES as u64 + 1).unwrap();
+        drop(file);
+
+        let error = read_input(path.to_str().unwrap(), "raw_rgb", "lsb_video").unwrap_err();
+        assert!(error.to_string().contains("decoded budget"), "{error}");
+
+        let path = directory.path().join("huge.pcm");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_DECODED_BYTES as u64 + 2).unwrap();
+        drop(file);
+
+        let error = read_input(path.to_str().unwrap(), "raw_s16le", "lsb_audio").unwrap_err();
+        assert!(error.to_string().contains("decoded budget"), "{error}");
+    }
+
+    #[test]
+    fn oversized_wav_header_is_rejected_before_collecting_samples() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("huge.wav");
+        // Valid 16-bit mono PCM header declaring ~900 MiB of samples, with no
+        // payload bytes on disk.
+        let declared_data = 900u32 * 1024 * 1024;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36u32 + declared_data).to_le_bytes());
+        wav.extend_from_slice(b"WAVE");
+        wav.extend_from_slice(b"fmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+        wav.extend_from_slice(&8000u32.to_le_bytes());
+        wav.extend_from_slice(&16000u32.to_le_bytes()); // byte rate
+        wav.extend_from_slice(&2u16.to_le_bytes()); // block align
+        wav.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&declared_data.to_le_bytes());
+        std::fs::write(&path, &wav).unwrap();
+
+        let error = read_input(path.to_str().unwrap(), "wav", "lsb_audio").unwrap_err();
+        assert!(error.to_string().contains("decoded budget"), "{error}");
     }
 }

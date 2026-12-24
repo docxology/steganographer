@@ -405,6 +405,7 @@ fn mutation_denial(
         && !ws_handler::origin_allowed(
             headers.get(axum::http::header::ORIGIN),
             headers.get(axum::http::header::HOST),
+            false,
         )
     {
         return Some(axum::http::StatusCode::FORBIDDEN);
