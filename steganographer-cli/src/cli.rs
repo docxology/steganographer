@@ -125,6 +125,9 @@ pub(crate) enum Commands {
         /// Analysis type: "combined" (default), "chi_squared", "sample_pairs", or "rs"
         #[arg(long, default_value = "combined")]
         analysis_type: String,
+        /// Maximum bytes read from the input (larger files are truncated)
+        #[arg(long, default_value = "67108864")]
+        max_bytes: usize,
         /// Output format: "plain" or "json"
         #[arg(long, default_value = "plain")]
         format: String,
@@ -146,8 +149,8 @@ pub(crate) enum Commands {
         /// Output format: "plain", "json", or "jsonl"
         #[arg(long, default_value = "plain")]
         format: String,
-        /// Reject the input when it is a symlink (symlinks are never followed
-        /// by scan); pass this flag to scan the link target anyway
+        /// Follow a symlinked `--input` target (default: reject a symlinked
+        /// input; recursive traversal never follows symlinks)
         #[arg(long)]
         follow_input_symlink: bool,
         /// Apply a named `[profiles.<name>]` profile from the config file

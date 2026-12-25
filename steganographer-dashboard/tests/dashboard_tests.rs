@@ -941,6 +941,56 @@ async fn test_ws_non_loopback_host_with_loopback_origin_rejected() {
 }
 
 #[tokio::test]
+async fn test_ws_tokenless_loopback_aliases_accepted() {
+    use tower::ServiceExt;
+    for (host, origin) in [
+        ("127.0.0.2:8080", "http://127.0.0.2:8080"),
+        ("[::1]:8080", "http://[::1]:8080"),
+    ] {
+        let (app, _state) = test_app();
+        let resp = app
+            .oneshot(ws_request_for_host(
+                "/ws/decode",
+                host,
+                &[("origin", origin)],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            426,
+            "tokenless loopback alias {host} must pass the WebSocket Origin gate"
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_tokenless_mutation_accepts_loopback_aliases() {
+    use tower::ServiceExt;
+    for (host, origin) in [
+        ("127.0.0.2:8080", "http://127.0.0.2:8080"),
+        ("[::1]:8080", "http://[::1]:8080"),
+    ] {
+        let (app, state) = test_app();
+        let req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/config")
+            .header("content-type", "application/json")
+            .header("host", host)
+            .header("origin", origin)
+            .body(axum::body::Body::from(config_body(1)))
+            .unwrap();
+        let resp = app.oneshot(req).await.unwrap();
+        assert_eq!(
+            resp.status(),
+            200,
+            "tokenless loopback alias {host} must pass the mutation Origin gate"
+        );
+        assert_eq!(state.live_config.lock().unwrap().lsb_bits, 1);
+    }
+}
+
+#[tokio::test]
 async fn test_ws_token_authenticated_same_host_origin_accepted() {
     use tower::ServiceExt;
     let (app, _state) = test_app_with_token(Some(TEST_TOKEN.into()));

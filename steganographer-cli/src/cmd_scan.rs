@@ -195,7 +195,10 @@ impl ScanDetectors {
 
 /// Read at most `max_bytes` from a file, reporting the true size and whether
 /// the buffer was truncated.
-fn read_bounded(file: std::fs::File, max_bytes: usize) -> std::io::Result<(Vec<u8>, usize, bool)> {
+pub(crate) fn read_bounded(
+    file: std::fs::File,
+    max_bytes: usize,
+) -> std::io::Result<(Vec<u8>, usize, bool)> {
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(std::io::Error::new(

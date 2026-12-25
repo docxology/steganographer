@@ -1225,6 +1225,61 @@ fn test_combined_analysis_reports_every_core_detector() {
     assert!(result["rs_analysis"].is_object());
 }
 
+#[test]
+fn test_analyze_bounds_large_input_and_reports_truncation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let input = tmp.path().join("large.rgb");
+    let file = std::fs::File::create(&input).unwrap();
+    file.set_len(32 * 1024 * 1024).unwrap();
+
+    let (code, stdout, stderr) = run_cli(&[
+        "--config",
+        &config_path(),
+        "analyze",
+        "--input",
+        input.to_str().unwrap(),
+        "--analysis-type",
+        "chi_squared",
+        "--max-bytes",
+        "1024",
+        "--format",
+        "json",
+    ]);
+    assert_eq!(
+        code, 0,
+        "bounded analysis failed: stdout={stdout}, stderr={stderr}"
+    );
+    let result = parse_json(&stdout);
+    assert_eq!(result["file_size"], 32 * 1024 * 1024);
+    assert_eq!(result["examined_bytes"], 1024);
+    assert_eq!(result["truncated"], true);
+}
+
+#[test]
+fn test_generic_encode_rejects_oversized_payload_before_reading() {
+    let tmp = tempfile::tempdir().unwrap();
+    let payload = tmp.path().join("oversized.bin");
+    let file = std::fs::File::create(&payload).unwrap();
+    file.set_len(32 * 1024 * 1024).unwrap();
+    let output = tmp.path().join("out.rgb");
+
+    let (code, _stdout, stderr) = run_cli(&[
+        "encode",
+        "--input",
+        tmp.path().join("missing.rgb").to_str().unwrap(),
+        "--output",
+        output.to_str().unwrap(),
+        "--payload-file",
+        payload.to_str().unwrap(),
+    ]);
+    assert_ne!(code, 0, "oversized payload file must be rejected");
+    assert!(
+        stderr.contains("max_body_len"),
+        "error must report the configured limit: {stderr}"
+    );
+    assert!(!output.exists());
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Revoke command
 // ═══════════════════════════════════════════════════════════════════════════════

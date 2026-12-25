@@ -12,19 +12,10 @@ pub(crate) const EXPOSED_ROUTES: &str = "/ws/encode, /ws/decode, /ws/audio/encod
 /ws/audio/decode, POST /api/config, POST /api/metrics/reset, POST /api/webrtc/offer, \
 POST /ots/stamp, POST /ots/verify";
 
-/// Whether a `--host` value targets only the loopback interface.
+/// Whether a `--host` value targets only the loopback interface. Shares the
+/// dashboard's Origin-gate predicate so bind policy and requests agree.
 pub(crate) fn is_loopback_bind_host(host: &str) -> bool {
-    let trimmed = host.trim();
-    if trimmed.eq_ignore_ascii_case("localhost") {
-        return true;
-    }
-    let unbracketed = trimmed
-        .strip_prefix('[')
-        .and_then(|rest| rest.strip_suffix(']'))
-        .unwrap_or(trimmed);
-    unbracketed
-        .parse::<std::net::IpAddr>()
-        .is_ok_and(|addr| addr.is_loopback())
+    steganographer_dashboard::ws_handler::is_loopback_host(host)
 }
 
 /// Enforce the non-loopback bind policy before any socket is bound.

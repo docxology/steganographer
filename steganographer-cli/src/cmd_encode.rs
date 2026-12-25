@@ -93,6 +93,9 @@ pub struct CapacityResult {
 pub struct AnalysisResult {
     pub file: String,
     pub analysis_type: String,
+    pub file_size: usize,
+    pub examined_bytes: usize,
+    pub truncated: bool,
     pub detected: bool,
     pub available: bool,
     pub confidence: f64,
@@ -1328,16 +1331,26 @@ pub fn revoke_key(public_key_hex: &str, output_path: &str, format: &str) -> anyh
     Ok(())
 }
 
-pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result<()> {
+pub fn analyze(
+    input: &str,
+    analysis_type: &str,
+    max_bytes: usize,
+    format: &str,
+) -> anyhow::Result<()> {
     if format == "json" {
         envelope::activate_json_mode("analyze");
     }
     crate::cmd_packet::validate_format(format)?;
-    let data = std::fs::read(input)?;
+    anyhow::ensure!(max_bytes > 0, "max-bytes must be greater than zero");
+    let file = std::fs::File::open(input)
+        .map_err(|error| anyhow::anyhow!("Cannot read input '{input}': {error}"))?;
+    let (data, file_size, truncated) = crate::cmd_scan::read_bounded(file, max_bytes)?;
+    let examined_bytes = data.len();
     log::info!(
-        "Analyzing {} ({} bytes) with {}",
+        "Analyzing {} ({} of {} bytes) with {}",
         input,
-        data.len(),
+        examined_bytes,
+        file_size,
         analysis_type
     );
 
@@ -1346,6 +1359,9 @@ pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result
             let detector = steganalysis::chi_squared_detect(&data);
             AnalysisResult {
                 file: input.to_string(),
+                file_size,
+                examined_bytes,
+                truncated,
                 analysis_type: analysis_type.to_string(),
                 detected: detector.detected,
                 available: detector.available,
@@ -1360,6 +1376,9 @@ pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result
             let detector = steganalysis::sample_pair_detect(&data);
             AnalysisResult {
                 file: input.to_string(),
+                file_size,
+                examined_bytes,
+                truncated,
                 analysis_type: "sample_pairs".to_string(),
                 detected: detector.detected,
                 available: detector.available,
@@ -1374,6 +1393,9 @@ pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result
             let detector = steganalysis::rs_analyze(&data);
             AnalysisResult {
                 file: input.to_string(),
+                file_size,
+                examined_bytes,
+                truncated,
                 analysis_type: "rs_analysis".to_string(),
                 detected: detector.detected,
                 available: detector.available,
@@ -1388,6 +1410,9 @@ pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result
             let combined = steganalysis::analyze_combined(&data);
             AnalysisResult {
                 file: input.to_string(),
+                file_size,
+                examined_bytes,
+                truncated,
                 analysis_type: analysis_type.to_string(),
                 detected: combined.detected,
                 available: combined.chi_squared.available
@@ -1421,6 +1446,12 @@ pub fn analyze(input: &str, analysis_type: &str, format: &str) -> anyhow::Result
         )),
         _ => {
             println!("File: {}", result.file);
+            if result.truncated {
+                println!(
+                    "Truncated: examined {} of {} bytes (--max-bytes)",
+                    result.examined_bytes, result.file_size
+                );
+            }
             println!("Analysis: {}", result.analysis_type);
             println!(
                 "Detected: {}",
