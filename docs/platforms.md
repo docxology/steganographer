@@ -169,4 +169,22 @@ context; container networking and device access need explicit deployment setup.
 Do not describe a container build or synthetic source as physical-hardware
 validation.
 
+The image binds `0.0.0.0:8080` and requires a bearer token file mounted at
+`/run/secrets/steganographer_token`. Create a token, mount it read-only, and
+publish the port so the dashboard is reachable from the host:
+
+```bash
+printf '%s\n' "$TOKEN" > steganographer_token
+docker build -t steganographer .
+docker run --rm -p 8080:8080 \
+  -v "$PWD/steganographer_token:/run/secrets/steganographer_token:ro" \
+  steganographer
+```
+
+Without the mounted token the process exits before binding, rather than
+starting an unauthenticated network listener. For a direct CLI override, pass
+`--host 0.0.0.0 --auth-token-file /path/in/container` (or the explicit
+`--allow-unauthenticated-network` opt-in, which exposes the dashboard without
+authentication).
+
 See [Configuration](configuration.md) and [Compatibility](compatibility.md).

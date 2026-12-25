@@ -7,12 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard bearer-token sources `--auth-token-file` and `--auth-token-stdin`,
+  plus the explicit `--allow-unauthenticated-network` opt-in. Non-loopback
+  dashboard binds are refused unless a token is configured or the opt-in is
+  passed (#17).
+
+### Changed
+
+- Dashboard authentication, origin and bind-policy hardening now applies at
+  startup and on WebSocket/mutating routes, and offline image/WAV/raw media
+  decoding enforces explicit size and dimension limits (#13–#17).
+- `analyze` reads at most `--max-bytes` (default 64 MiB) and reports
+  `file_size`, `examined_bytes` and `truncated`; generic `--payload-file`
+  input is rejected before allocation when it exceeds `limits.max_body_len`
+  (#18).
+- Dashboard loopback bind validation and the tokenless Origin gate share one
+  loopback predicate covering `127.0.0.0/8`, `::1` and `localhost` (#19).
+- The container image binds `0.0.0.0:8080` with a required mounted bearer-token
+  file, matching its `EXPOSE 8080` declaration (#21).
+
 ### Fixed
 
 - Release consumer checks reject WASM packages and native GStreamer plugins
   whose embedded versions differ from release provenance, even when archive
   checksums match. CI runs the release-checker safety regressions without writing
   bytecode into the clean source snapshot needed by archive assembly.
+- `scan --follow-input-symlink` help now describes the flag as enabling the
+  top-level symlink target and states the default rejection (#20).
 
 ## 0.9.1 — 2026-11-09
 

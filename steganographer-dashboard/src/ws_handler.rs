@@ -73,8 +73,8 @@ fn authority_host(authority: &str) -> String {
 ///
 /// Allowed:
 /// - no `Origin` header (non-browser client; documented local-only policy), or
-/// - a loopback `Origin` host (127.0.0.1, ::1, localhost) sent to a loopback
-///   `Host`, or
+/// - a loopback `Origin` host (any loopback IP or `localhost`) sent to a
+///   loopback `Host`, or
 /// - when a bearer token is configured, an `Origin` whose host matches `Host`
 ///   (token-authenticated same-host deployment, port-insensitive to tolerate
 ///   reverse proxies).
@@ -107,12 +107,20 @@ pub(crate) fn origin_allowed(
     host_host == origin_host
 }
 
-/// Whether an authority host (no port, no IPv6 brackets) is a loopback name.
-pub(crate) fn is_loopback_host(host: &str) -> bool {
-    matches!(
-        host.to_ascii_lowercase().as_str(),
-        "127.0.0.1" | "::1" | "localhost"
-    )
+/// Whether an authority host is loopback: `localhost` or any address in the
+/// loopback ranges (`127.0.0.0/8`, `::1`). Accepts bracketed IPv6 literals.
+pub fn is_loopback_host(host: &str) -> bool {
+    let trimmed = host.trim();
+    if trimmed.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    let unbracketed = trimmed
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(trimmed);
+    unbracketed
+        .parse::<std::net::IpAddr>()
+        .is_ok_and(|addr| addr.is_loopback())
 }
 
 /// Read the `token` query parameter (minimal percent-decoding) from a raw

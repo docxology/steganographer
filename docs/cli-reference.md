@@ -306,8 +306,10 @@ an identity or allocate the advertised logical payload.
   inode splits lock ownership. This advisory lock does not constrain unrelated
   writers that ignore the protocol.
 - `analyze -i <FILE> [--analysis-type combined|chi_squared|sample_pairs|rs]
-  [--format plain|json]`: statistical evidence, not a calibrated probability of
-  hidden content in natural media. Results expose overall and per-method
+  [--max-bytes 67108864] [--format plain|json]`: statistical evidence, not a
+  calibrated probability of hidden content in natural media. Input is read
+  through a bounded reader; larger files are truncated and report `file_size`,
+  `examined_bytes` and `truncated`. Results expose overall and per-method
   `available`; unavailable individual methods are not negative findings.
   Combined analysis is available if at least one method is usable. With none,
   plain output says inconclusive, JSON is `status: "partial"`, and exit is 5.

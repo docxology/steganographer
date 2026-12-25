@@ -444,8 +444,9 @@ fn main() {
             Commands::Analyze {
                 input,
                 analysis_type,
+                max_bytes,
                 format,
-            } => cmd_encode::analyze(&input, &analysis_type, &format),
+            } => cmd_encode::analyze(&input, &analysis_type, max_bytes, &format),
 
             Commands::Scan {
                 input,

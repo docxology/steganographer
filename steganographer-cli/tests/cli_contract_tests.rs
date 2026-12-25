@@ -555,6 +555,22 @@ fn unavailable_statistical_observations_are_inconclusive() {
     assert_eq!(report["sample_pairs"]["available"], true);
 }
 
+#[test]
+fn scan_help_describes_follow_input_symlink_polarity() {
+    let dir = setup();
+    let output = run(dir.path(), &["scan", "--help"]);
+    assert!(output.status.success());
+    let help = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        help.contains("Follow a symlinked `--input` target"),
+        "help must describe the flag's own action: {help}"
+    );
+    assert!(
+        help.contains("default: reject a symlinked input"),
+        "help must state the default rejection: {help}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn scan_depth_cutoff_does_not_open_excluded_directories() {

@@ -308,7 +308,7 @@ pub fn encode(
         options.payload_text.as_deref(),
     ) {
         (Some(path), None) => (
-            std::fs::read(path).with_context(|| format!("Cannot read payload file '{path}'"))?,
+            read_payload_file(path, options.decode_limits.max_body_len)?,
             PayloadKind::File,
             std::path::Path::new(path)
                 .file_name()
@@ -874,6 +874,34 @@ fn validate_kernel(stego_type: &str) -> anyhow::Result<()> {
 
 fn is_audio_kernel(stego_type: &str) -> bool {
     stego_type == "lsb_audio"
+}
+
+/// Read a payload file without allocating more than the configured body limit.
+fn read_payload_file(path: &str, max_body_len: usize) -> anyhow::Result<Vec<u8>> {
+    use std::io::Read;
+
+    let file =
+        std::fs::File::open(path).with_context(|| format!("Cannot read payload file '{path}'"))?;
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("Cannot inspect payload file '{path}'"))?;
+    if !metadata.is_file() {
+        anyhow::bail!("payload file '{path}' is not a regular file");
+    }
+    let size = usize::try_from(metadata.len()).unwrap_or(usize::MAX);
+    if size > max_body_len {
+        anyhow::bail!(
+            "payload file '{path}' is {size} bytes, exceeding max_body_len ({max_body_len} bytes)"
+        );
+    }
+    let mut data = Vec::with_capacity(size);
+    file.take(max_body_len as u64 + 1)
+        .read_to_end(&mut data)
+        .with_context(|| format!("Cannot read payload file '{path}'"))?;
+    if data.len() > max_body_len {
+        anyhow::bail!("payload file '{path}' grew beyond max_body_len ({max_body_len} bytes)");
+    }
+    Ok(data)
 }
 
 fn validate_media_kernel(media: &media_io::MediaInput, stego_type: &str) -> anyhow::Result<()> {

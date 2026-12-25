@@ -57,4 +57,8 @@ USER stego
 EXPOSE 8080
 
 ENTRYPOINT ["steganographer"]
-CMD ["--config", "config/example.toml", "dashboard", "--port", "8080", "--host", "127.0.0.1"]
+# Bind the container interface and require an auth token from a mounted secret.
+# Mount it with:
+#   -v token.txt:/run/secrets/steganographer_token:ro
+# Without the file the process fails closed before binding.
+CMD ["--config", "config/example.toml", "dashboard", "--port", "8080", "--host", "0.0.0.0", "--auth-token-file", "/run/secrets/steganographer_token"]
