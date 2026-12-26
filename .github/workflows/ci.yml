@@ -118,6 +118,42 @@ jobs:
         run: cargo doc --workspace --all-features --no-deps --locked
 
 
+  coverage:
+    name: Coverage gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable  # held: the ref carries the toolchain, so this channel is tracked deliberately; the pin form is @v1 with `with: toolchain: stable` — a deliberate edit, not a pin sweep; revisit 2027-02-01
+        with:
+          components: llvm-tools-preview
+
+      - name: Install GStreamer and ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good ffmpeg
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Measure workspace coverage with floor
+        run: |
+          mkdir -p coverage
+          cargo llvm-cov --workspace --all-features --locked --lcov --output-path coverage/lcov.info --fail-under-lines 70
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        with:
+          name: rust-coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: warn
+
   security:
     name: Security Audit
     runs-on: ubuntu-latest
