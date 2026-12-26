@@ -205,3 +205,7 @@ See [Compatibility](docs/compatibility.md), [Release history](docs/releases/CHAN
 ## License
 
 MIT — [LICENSE](LICENSE).
+
+## Citation
+
+Cite Steganographer using the metadata in [CITATION.cff](CITATION.cff). The Rust workspace, CLI, and libraries are documented under [docs/](docs/README.md); tests run with `cargo test --workspace --locked` and the repository-standard checks run with `python -m pytest -q`.
