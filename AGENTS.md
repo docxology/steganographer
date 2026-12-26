@@ -65,3 +65,13 @@ Public Rust documentation must pass `RUSTDOCFLAGS="-D warnings" cargo doc
 | `anyhow` | 1.x | Error handling |
 | `thiserror` | 1.x | Custom error types |
 | `rand` | 0.8 | Random number generation |
+
+## Coverage gate
+
+Run the Rust workspace coverage gate locally with:
+
+```bash
+cargo llvm-cov --workspace --all-features --locked --lcov --output-path coverage/lcov.info --fail-under-lines 70
+```
+
+CI installs `llvm-tools-preview` and `cargo-llvm-cov`, enforces the 70% line floor, and uploads `coverage/lcov.info` as the `rust-coverage-lcov` artifact. The core-library reference run measured 87.15% line coverage.
