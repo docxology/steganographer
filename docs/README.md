@@ -116,3 +116,11 @@ Final release test counts are maintained by the integration owner in root [`AGEN
 - [Authentication and transport policy](architecture.md#dashboard-authentication-and-transport-policy)
 - [Recording and independently verifying downloads](faq.md#can-i-record-and-save-the-signed-videoaudio)
 - [Theory versus implemented QIM](steganography-theory.md#spread-spectrum-theory-and-implemented-qim)
+
+## Repository standard
+
+- [Documentation index](documentation-index.md) — index of standard and existing documents
+- [Repository standard](repository-standard.md) — the docxology public-repository standard
+- [Verification](verification.md) — reproducible commands and evidence
+- Guides: [getting started](guides/getting-started.md), [testing](guides/testing.md), [manuscript rendering](guides/manuscript-rendering.md), [versioning and releases](guides/versioning-and-releases.md)
+
