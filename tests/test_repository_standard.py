@@ -162,6 +162,22 @@ def test_version_consistency() -> None:
         assert match.group(1) == version, "Cargo workspace version != package version"
 
 
+def test_api_index_matches_core_modules_and_features() -> None:
+    index = _read("docs/api/index.md")
+    crates, modules = index.split("## Core modules")
+    modules, features = modules.split("## Core features")
+    public = re.findall(r"^pub mod (\w+);", _read("steganographer-core/src/lib.rs"), re.M)
+    assert sorted(re.findall(r"`(\w+)`", modules)) == sorted(public)
+    manifest = tomllib.loads(_read("steganographer-core/Cargo.toml"))
+    assert set(re.findall(r"^\| `([^`]+)` \|", features, re.M)) == set(manifest["features"])
+
+    inspector = "steganographer-core/src/wasm_inspector.rs"
+    core = next(row for row in crates.splitlines() if row.startswith("| `steganographer-core`"))
+    wasm = next(row for row in crates.splitlines() if row.startswith("| `steganographer-wasm`"))
+    assert inspector in core and (ROOT / inspector).is_file()
+    assert "wasm_inspector.rs" not in wasm
+
+
 def test_api_and_verification_surfaces() -> None:
     assert (ROOT / "docs/api/README.md").read_text(encoding="utf-8").strip()
     assert (ROOT / "docs/verification.md").read_text(encoding="utf-8").strip()

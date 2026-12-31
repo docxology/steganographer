@@ -6,6 +6,11 @@ All notable changes to `steganographer` are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Locate the WASM inspector in the core crate and list its Cargo features
+  separately from the GStreamer and browser bindings in the API index.
+
 ## [0.9.1] - 2026-12-26
 
 ### Added
