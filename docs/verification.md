@@ -35,5 +35,7 @@ CI runs the commands above in `.github/workflows/`.
 
 Version 0.9.1 is consistent across the Cargo workspace (`Cargo.toml` `[workspace.package].version`), `pyproject.toml` (standard manifest mapping), `CITATION.cff`, `docs/manuscript/config.yaml`, and `CHANGELOG.md`. The manuscript validator reports all checks passing;
 the repository-standard tests pass; the repository's own test suite passes as
-recorded in its CI or local run. Do not hand-edit generated artifacts such as
-`docs/api/index.md` or `output/manuscript/render_manifest.json`.
+recorded in its CI or local run. The repository-standard tests compare the
+curated [API index](api/index.md) with the core module declarations and
+Cargo feature table. Do not hand-edit generated artifacts such as
+`output/manuscript/render_manifest.json`.
