@@ -27,6 +27,7 @@ pub mod adaptive;
 pub mod audio;
 pub mod carrier;
 pub mod carrier_binding;
+mod clock;
 pub mod config;
 pub mod crypto;
 pub mod dct_video;

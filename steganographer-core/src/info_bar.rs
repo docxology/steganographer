@@ -9,6 +9,7 @@
 //! This is the "exoteric" (visible, outward-facing) complement to the
 //! "esoteric" (hidden) LSB steganography.
 
+use crate::clock::UtcNow;
 use crate::crypto::SignaturePayload;
 use crate::overlay::get_glyph;
 use crate::video::{VideoFormat, VideoFrame, VideoStegoModule};
@@ -146,9 +147,7 @@ impl InfoBar {
         let mut line = String::new();
         if self.show_timestamp {
             line.push_str(
-                &chrono::Local::now()
-                    .format("%Y-%m-%d %H:%M:%S%.3f")
-                    .to_string(),
+                &UtcNow::now().timestamp_millis(),
             );
             line.push(' ');
         }
