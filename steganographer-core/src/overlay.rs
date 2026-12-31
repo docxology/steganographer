@@ -13,9 +13,9 @@
 //! - `{date}` — current UTC date (`YYYY-MM-DD`)
 //! - `{time}` — current UTC time (`HH:MM:SS`)
 
+use crate::clock::UtcNow;
 use crate::crypto::SignaturePayload;
 use crate::video::{VideoFormat, VideoFrame, VideoStegoModule};
-use chrono::Utc;
 
 /// Text overlay positions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,11 +83,11 @@ impl TextOverlay {
     /// - `{date}` — current UTC date (`YYYY-MM-DD`)
     /// - `{time}` — current UTC time (`HH:MM:SS`)
     pub fn expand_template(text: &str, frame_index: u64) -> String {
-        let now = Utc::now();
-        text.replace("{timestamp}", &now.format("%Y-%m-%d %H:%M:%S").to_string())
+        let now = UtcNow::now();
+        text.replace("{timestamp}", &now.timestamp())
             .replace("{frame_index}", &frame_index.to_string())
-            .replace("{date}", &now.format("%Y-%m-%d").to_string())
-            .replace("{time}", &now.format("%H:%M:%S").to_string())
+            .replace("{date}", &now.date())
+            .replace("{time}", &now.time())
     }
 
     /// Render text into a frame at the configured position.

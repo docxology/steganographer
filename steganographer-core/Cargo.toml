@@ -34,7 +34,6 @@ thiserror = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }
 qrcode = "0.14"
-chrono = "0.4"
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash", "zeroize"] }
 flate2 = "1"
 # HTTP client for standard OpenTimestamps calendars (`ots_client`).
